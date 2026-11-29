@@ -85,24 +85,28 @@ just test
 ```
 
 The demo injects a covariate shift (day 45), a tracking outage (days 55–57) and a
-concept shift (day 80), then lets the loop react:
+concept shift (day 80), then lets the loop react. From CI (Linux x86-64):
 
 <!-- demo-excerpt -->
 ```text
-2026-02-01  day  31  train      initial training: CV recall@k catboost 0.216 | lightgbm 0.204 | xgboost 0.224 → xgboost
-2026-02-01  day  31  promote    production → hp-demo-xgboost v1
+2026-02-01  day  31  train      initial training: CV recall@k catboost 0.227 | lightgbm 0.204 | xgboost 0.224 → catboost
+2026-02-01  day  31  promote    production → hp-demo-catboost v1
 2026-02-19  day  49  drift      sessions psi 2.460 (floor 0.005): evidence only
 2026-02-28  day  58  no retrain blocked: data quality gate failed
-2026-03-30  day  88  trigger    recall@k 0.120 < line 0.184 for 3 days
-2026-03-30  day  88  schedule   training on 2026-04-13 (day 102), once the window covers the change
-2026-04-13  day 102  gate       PASS: better than champion on the primary metric, others within limits (recall@k +0.022 vs champion)
-2026-04-15  day 104  promote    production → hp-demo-xgboost v2
+2026-03-29  day  87  trigger    recall@k 0.140 < line 0.210 for 3 days
+2026-03-29  day  87  schedule   training on 2026-04-12 (day 101), once the window covers the change
+2026-04-12  day 101  gate       PASS: better than champion on the primary metric, others within limits (recall@k +0.022 vs champion)
+2026-04-14  day 103  promote    production → hp-demo-catboost v2
 ```
 
 The covariate shift is reported but never retrains. The outage is blocked instead of
 retraining on broken labels. The concept shift triggers a retrain that goes through the
 gate and a reviewer. (`v1` and `v2` here are MLflow model versions.)
-`tests/test_readme.py` checks that every line above appears in a fresh run.
+
+CatBoost's scores differ slightly between CPU architectures, so on Apple Silicon
+another algorithm may win and the trigger may land a day apart; the decisions are the
+same. `tests/test_readme.py` checks the lines above exactly on Linux x86-64, and the
+same sequence of decisions on other platforms.
 
 Outputs land in `out/demo/`: daily decisions with reasons, the audience with the model
 that scored it, gate and drift reports, and an MLflow registry
@@ -117,8 +121,8 @@ Other recipes: `just backtest` re-runs the trigger backtest behind ADR 002;
 ## Engineering
 
 - **Reproducible by construction.** A seeded GA4-like generator with injectable
-  scenarios (covariate shift, concept shift, tracking outage); the demo prints the same
-  decisions on every run.
+  scenarios (covariate shift, concept shift, tracking outage); on a given platform the
+  demo prints the same output on every run.
 - **Tested at three levels.** Unit tests per module, scenario tests over the full loop
   (the outage is blocked, training waits for post-change data, the concept shift is
   recovered), and regression tests for each drift pitfall the design guards against.
