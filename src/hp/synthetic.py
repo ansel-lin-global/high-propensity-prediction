@@ -108,7 +108,7 @@ def _one_day(rng: np.random.Generator, n: int, active: list[Scenario]) -> pd.Dat
                 scaled = df[f] * (1 + s.magnitude)
                 df[f] = scaled.round().astype(int) if df[f].dtype.kind == "i" else scaled
 
-    signal = _signal(df)
+    signal = true_signal(df)
     for s in active:
         if s.kind == "concept_shift":
             hidden = rng.standard_normal(n) * signal.std() + signal.mean()
@@ -128,7 +128,8 @@ def _one_day(rng: np.random.Generator, n: int, active: list[Scenario]) -> pd.Dat
     return df
 
 
-def _signal(df: pd.DataFrame) -> np.ndarray:
+def true_signal(df: pd.DataFrame) -> np.ndarray:
+    """The pre-drift purchase rule. Scoring with it stands in for a model trained before drift."""
     return (
         1.2 * np.log1p(df["add_to_cart"])
         + 0.5 * np.log1p(df["sessions"])
