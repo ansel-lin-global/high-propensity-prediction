@@ -6,9 +6,9 @@ import pytest
 from hp.demo import _MARKER, FIRST_DAY, run
 
 
-@pytest.fixture(scope="module")
-def loop(tmp_path_factory):
-    return run(days=130, users=4000, out=tmp_path_factory.mktemp("demo") / "out", verbose=False)
+@pytest.fixture
+def loop(demo_loop):
+    return demo_loop
 
 
 def test_the_loop_recovers_from_concept_drift(loop):
