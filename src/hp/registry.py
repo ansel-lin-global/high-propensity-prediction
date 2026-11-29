@@ -78,7 +78,10 @@ class Registry:
                 model,
                 name="model",
                 registered_model_name=line_name(market, algorithm),
-                pip_requirements=["scikit-learn"],
+                pip_requirements=["scikit-learn", "lightgbm", "xgboost", "catboost"],
+                # skops (MLflow's default) rejects xgboost/catboost types. These
+                # artifacts are written and read only by this project (ADR 003).
+                serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
             )
         ref = ModelRef(market.upper(), algorithm.lower(), str(info.registered_model_version))
         self._tag(ref, market=ref.market, algorithm=ref.algorithm)

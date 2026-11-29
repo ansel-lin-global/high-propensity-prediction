@@ -33,7 +33,7 @@ LAST_DAY = START + timedelta(days=len(DROP) - 1)
         (DROP[:20], 50, TriggerState(), False, "not enough history"),
         (DROP, 20, TriggerState(), False, "too few buyers"),
         (DROP, 50, TriggerState(data_quality_ok=False), False, "data quality"),
-        (DROP, 50, TriggerState(candidate_pending=True), False, "already waiting"),
+        (DROP, 50, TriggerState(candidate_pending=True), False, "already in progress"),
         (
             DROP,
             50,

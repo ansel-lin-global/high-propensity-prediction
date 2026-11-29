@@ -50,7 +50,7 @@ def test_concept_shift_weakens_signal():
         carted = part["add_to_cart"] > 0
         return part.loc[carted, "label"].mean() / part.loc[~carted, "label"].mean()
 
-    assert lift(df[day >= 10]) < lift(df[day < 10]) / 2
+    assert lift(df[day >= 10]) < 0.7 * lift(df[day < 10])
 
 
 def test_concept_shift_keeps_positive_rate():

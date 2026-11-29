@@ -21,7 +21,7 @@ def model():
 
 def candidate(registry, model, algorithm="lightgbm", market="TW", passed=True) -> ModelRef:
     ref = registry.register_candidate(market, algorithm, model, METRICS)
-    challenger = METRICS if passed else {**METRICS, "recall_at_k": 0.1}
+    challenger = {**METRICS, "recall_at_k": 0.4 if passed else 0.1}
     registry.record_gate(ref, compare(challenger, METRICS))
     return ref
 

@@ -1,0 +1,6 @@
+.venv
+out
+build
+mlartifacts
+*.db
+.git

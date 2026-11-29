@@ -23,14 +23,18 @@ from hp.metrics import recall_at_k
 @dataclass(frozen=True)
 class MetricRule:
     name: str
-    tolerance: float  # how far the Challenger may fall below the Champion (absolute)
+    # Smallest acceptable (Challenger - Champion). Positive: must improve by at
+    # least this much. Negative: may fall behind by at most this much.
+    min_delta: float
     primary: bool = False
 
 
 DEFAULT_RULES = (
-    MetricRule("recall_at_k", tolerance=0.0, primary=True),
-    MetricRule("precision_at_k", tolerance=0.002),
-    MetricRule("pr_auc", tolerance=0.005),
+    # A promotion costs a reviewer's time and some risk; a candidate that is
+    # merely as good as production is not worth it.
+    MetricRule("recall_at_k", min_delta=0.01, primary=True),
+    MetricRule("precision_at_k", min_delta=-0.002),
+    MetricRule("pr_auc", min_delta=-0.005),
 )
 
 
@@ -47,7 +51,7 @@ class GateReport:
         lines = [
             f"**Gate: {'PASS' if self.passed else 'FAIL'}**: {self.reason}",
             "",
-            "| metric | champion | challenger | delta | tolerance | ok |",
+            "| metric | champion | challenger | delta | required | ok |",
             "|---|---|---|---|---|---|",
         ]
         for r in self.rows:
@@ -56,7 +60,7 @@ class GateReport:
             name = f"**{r['metric']}**" if r["primary"] else r["metric"]
             lines.append(
                 f"| {name} | {champion} | {r['challenger']:.4f} | {delta} "
-                f"| {r['tolerance']} | {'yes' if r['ok'] else 'no'} |"
+                f"| ≥ {r['min_delta']:+} | {'yes' if r['ok'] else 'no'} |"
             )
         return "\n".join(lines)
 
@@ -77,7 +81,7 @@ def compare(
     champion: Mapping[str, float] | None,
     rules: Sequence[MetricRule] = DEFAULT_RULES,
 ) -> GateReport:
-    """Pass when no metric falls below the Champion by more than its tolerance."""
+    """Pass when every metric's change against the Champion meets its ``min_delta``."""
     rows = []
     for rule in rules:
         new = challenger[rule.name]
@@ -90,16 +94,19 @@ def compare(
                 "champion": old,
                 "challenger": new,
                 "delta": delta,
-                "tolerance": rule.tolerance,
-                "ok": delta is None or delta >= -rule.tolerance,
+                "min_delta": rule.min_delta,
+                # Rounded so that a 0.31 vs 0.30 comparison is not lost to float error.
+                "ok": delta is None or round(delta, 9) >= rule.min_delta,
             }
         )
     if champion is None:
         return GateReport(True, "no champion yet: first model for this market", rows)
     failed = [r["metric"] for r in rows if not r["ok"]]
     if failed:
-        return GateReport(False, f"worse than champion beyond tolerance: {', '.join(failed)}", rows)
-    return GateReport(True, "no metric worse than champion beyond tolerance", rows)
+        return GateReport(False, f"not enough better than champion on: {', '.join(failed)}", rows)
+    return GateReport(
+        True, "better than champion on the primary metric, others within limits", rows
+    )
 
 
 def evaluate(
