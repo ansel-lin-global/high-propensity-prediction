@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from hp import demo
 
 README = Path(__file__).parent.parent / "README.md"
@@ -14,5 +16,6 @@ def test_readme_demo_excerpt_matches_a_fresh_run(tmp_path, capsys):
     assert excerpt, "README has no demo excerpt"
     lines = excerpt.group(1).splitlines()
     assert lines
-    for line in lines:
-        assert line in out, line
+    missing = [line for line in lines if line not in out]
+    if missing:
+        pytest.fail("missing from a fresh run:\n" + "\n".join(missing) + "\n\nfull output:\n" + out)
