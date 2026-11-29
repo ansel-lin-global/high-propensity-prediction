@@ -8,9 +8,10 @@ logic without pretending to model real user journeys.
 Scenarios:
 - ``covariate_shift``: selected numeric features scale by ``1 + magnitude``;
   the purchase rule itself does not change.
-- ``concept_shift``: a ``magnitude`` share of the purchase signal moves to a
-  factor the features cannot see, so the model's ranking degrades while the
-  overall purchase rate stays about the same.
+- ``concept_shift``: a ``magnitude`` share of the purchase rule moves to a new
+  rule over the same features (who buys changes: paid traffic and browsing
+  matter more, add-to-cart less). The pre-shift model ranks worse while the
+  overall purchase rate stays about the same, and retraining can recover.
 - ``tracking_outage``: a ``magnitude`` share of purchase events is lost, as when
   an upstream tag breaks. Behaviour is unchanged; only the labels are wrong.
 """
@@ -36,6 +37,10 @@ FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 _DEVICES = (("mobile", 0.6), ("desktop", 0.35), ("tablet", 0.05))
 _SOURCES = (("organic", 0.4), ("paid", 0.3), ("direct", 0.2), ("email", 0.1))
+CATEGORIES = {
+    "device_category": [v for v, _ in _DEVICES],
+    "traffic_source": [v for v, _ in _SOURCES],
+}
 _INTERCEPT = -5.6  # gives a ~1% purchase rate, in line with e-commerce baselines
 
 ScenarioKind = Literal["covariate_shift", "concept_shift", "tracking_outage"]
@@ -111,11 +116,17 @@ def _one_day(rng: np.random.Generator, n: int, active: list[Scenario]) -> pd.Dat
     signal = true_signal(df)
     for s in active:
         if s.kind == "concept_shift":
-            hidden = rng.standard_normal(n) * signal.std() + signal.mean()
+            # The part of the new rule not already in the old one, rescaled to the
+            # old rule's spread, so mixing the two keeps the purchase rate steady.
+            centred = signal - signal.mean()
+            new = _shifted_signal(df)
+            new = new - new.mean()
+            new = new - (new @ centred) / (centred @ centred) * centred
+            new = new / new.std() * signal.std() + signal.mean()
             m = s.magnitude
             signal = (
                 np.sqrt(1 - m) * signal
-                + np.sqrt(m) * hidden
+                + np.sqrt(m) * new
                 + (1 - np.sqrt(1 - m) - np.sqrt(m)) * signal.mean()
             )
 
@@ -137,6 +148,16 @@ def true_signal(df: pd.DataFrame) -> np.ndarray:
         - 0.15 * df["days_since_last_visit"]
         + 0.6 * (df["traffic_source"] == "email")
         + 0.2 * (df["device_category"] == "desktop")
+    ).to_numpy()
+
+
+def _shifted_signal(df: pd.DataFrame) -> np.ndarray:
+    return (
+        0.2 * np.log1p(df["add_to_cart"])
+        + 0.9 * np.log1p(df["product_views"])
+        + 1.0 * (df["traffic_source"] == "paid")
+        + 0.1 * df["days_since_last_visit"]
+        + 0.5 * (df["device_category"] == "mobile")
     ).to_numpy()
 
 

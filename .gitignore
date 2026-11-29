@@ -213,3 +213,9 @@ __marimo__/
 mlflow.db
 mlruns/
 mlartifacts/
+
+# Demo outputs
+out/
+
+# Compiled pipeline specs
+build/

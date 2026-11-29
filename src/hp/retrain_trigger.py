@@ -93,7 +93,7 @@ def decide(
     if streak < config.consecutive:
         return no(f"no sustained drop: breach streak {streak}/{config.consecutive}")
     if state.candidate_pending:
-        return no("suppressed: a candidate is already waiting for approval")
+        return no("suppressed: a retrain is already in progress")
     if state.last_auto_retrain and (today - state.last_auto_retrain).days < config.cooldown_days:
         return no(f"suppressed: cooldown since {state.last_auto_retrain}")
     for scheduled in state.scheduled_training:

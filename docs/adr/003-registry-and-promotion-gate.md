@@ -25,9 +25,12 @@ no version and no pointer, only the newest file in a bucket.
 3. **The gate compares against the current Champion on the same rows.** Both
    models score the same recent labelled window. Metrics logged at training
    time are not compared: they come from different periods.
-   - Primary metric: recall@k, tolerance 0. The candidate may not be worse.
-   - Secondary: precision@k (±0.002) and PR-AUC (±0.005). Small trade-offs are
-     allowed, so noise alone does not block every candidate.
+   - Primary metric: recall@k must **improve by at least 0.01**. A candidate
+     that is only as good as production is not worth a reviewer's time or
+     the risk of a change.
+   - Secondary: precision@k may fall by up to 0.002 and PR-AUC by up to
+     0.005. Small trade-offs are allowed, so noise alone does not block every
+     candidate.
    - No Champion yet (a new market): the gate passes and says why.
 4. **Promotion needs a passed gate and a named person.** The gate result is
    stored on the version (`gate_passed`, `gate_reason`, full report). `promote`
@@ -45,6 +48,10 @@ no version and no pointer, only the newest file in a bucket.
 
    The demo uses a local SQLite file. The same code points at a server URI in
    production.
+7. **Models are stored with cloudpickle**, not MLflow's default skops format,
+   which refuses XGBoost and CatBoost types. Unpickling runs code, so only
+   this project's own pipelines may write to the registry. That is an access
+   control rule on the registry's storage, not something the format enforces.
 
 ## Consequences
 
@@ -52,13 +59,19 @@ no version and no pointer, only the newest file in a bucket.
   answer leads back to a gate report and an approver.
 - Each audience row can carry the model version that scored it, so campaign
   results can be tied to a model.
-- Gate tolerances are a policy choice. Set them from the run-to-run spread of
+- The minimum gain and the tolerances are a policy choice. Set them from the run-to-run spread of
   re-training the same model on the same data; otherwise the gate measures
   noise.
 - A person is the bottleneck. That is intended: promotion is rare and changes
   what customers receive. The gate report is written to be read in a minute.
 
 ## Found while testing
+
+The first version of the gate passed a candidate when the primary metric was
+"not worse" (tolerance 0). In the end-to-end demo, a retrain trained on
+pre-change data scored exactly the same as the Champion, passed, and was
+promoted: a change with no benefit. The primary metric now needs a minimum
+gain.
 
 MLflow 3 returns model versions as integers, while references here use
 strings. In `rollback`, the check that skips the current Champion compared the

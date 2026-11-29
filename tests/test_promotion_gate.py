@@ -22,6 +22,17 @@ def test_secondary_regression_beyond_tolerance_fails():
     assert "pr_auc" in report.reason
 
 
+def test_merely_equal_candidate_is_not_promoted():
+    report = compare(CHAMPION, CHAMPION)
+    assert not report.passed
+    assert "recall_at_k" in report.reason
+
+
+def test_primary_gain_below_minimum_fails():
+    report = compare({**CHAMPION, "recall_at_k": 0.305}, CHAMPION)
+    assert not report.passed
+
+
 def test_primary_regression_fails_even_if_others_improve():
     report = compare({"recall_at_k": 0.29, "precision_at_k": 0.070, "pr_auc": 0.100}, CHAMPION)
     assert not report.passed
@@ -39,7 +50,7 @@ def test_report_renders_markdown():
         {"recall_at_k": 0.29, "precision_at_k": 0.06, "pr_auc": 0.08}, CHAMPION
     ).to_markdown()
     assert "FAIL" in md
-    assert "| **recall_at_k** | 0.3000 | 0.2900 | -0.0100 |" in md
+    assert "| **recall_at_k** | 0.3000 | 0.2900 | -0.0100 | ≥ +0.01 | no |" in md
 
 
 def test_evaluate_scores_both_models_on_the_same_rows():

@@ -39,7 +39,12 @@ retraining can be automatic as long as promotion is not
 4. **Guards.** At least 14 days between automatic retrains. No trigger within 7
    days of a scheduled training. No new candidate while one is waiting for
    approval.
-5. **Deterministic, not an agent.** `hp.retrain_trigger.decide` is a pure
+5. **Training waits until the data covers the change.** The rule fires about
+   a week after recall starts falling. At that point the 21-day training
+   window holds almost no post-change data, so a candidate trained then has
+   learned the old pattern. Training starts 14 days after the trigger, and
+   no new trigger is accepted while one is in progress.
+6. **Deterministic, not an agent.** `hp.retrain_trigger.decide` is a pure
    function. It returns a decision with a reason and the numbers behind it. The
    daily job records every decision, triggered or not, so "why didn't it
    retrain?" always has an answer.
@@ -52,18 +57,18 @@ scored by the pre-shift rule:
 
 | k | false triggers / 100 days | caught, m=0.3 | median delay | caught, m=0.5 | median delay |
 |---|---|---|---|---|---|
-| 1.0 | 1.28 | 20/20 | 5.5 | 20/20 | 3.5 |
-| 1.5 | 0.67 | 19/20 | 6.0 | 20/20 | 5.0 |
-| **2.0** | **0.22** | **19/20** | **6.0** | **20/20** | **5.5** |
-| 2.5 | 0.03 | 12/20 | 7.5 | 20/20 | 6.0 |
-| 3.0 | 0.00 | 7/20 | 8.0 | 19/20 | 6.0 |
+| 1.0 | 1.28 | 20/20 | 4.0 | 20/20 | 3.0 |
+| 1.5 | 0.67 | 19/20 | 5.0 | 20/20 | 3.5 |
+| **2.0** | **0.22** | **18/20** | **7.0** | **20/20** | **4.0** |
+| 2.5 | 0.03 | 13/20 | 7.0 | 20/20 | 5.0 |
+| 3.0 | 0.00 | 8/20 | 9.0 | 17/20 | 5.0 |
 
 `k = 2.0`: about one false candidate per market every 15 months, each costing a
-training run that the gate then rejects. Weak shifts are still caught within
-about a week. Above 2.5, weak shifts are mostly missed. At small `k`, part of
+training run that the gate then rejects. Weak shifts are still caught, typically
+within about a week. From 2.5 up, a third or more of weak shifts are missed. At small `k`, part of
 the "caught" count is false triggers that happen to land after day 90.
 
-### A mistake the backtest caught
+### Mistakes the tests caught
 
 The first version took σ as the spread of overlapping 7-day means over the
 market's history. Those windows share most of their days, so over a short
@@ -71,6 +76,12 @@ history the spread came out about 35% too small. It also ignored the noise in
 the baseline mean itself. "k = 1" was really about 0.6 standard errors, and
 markets with no drift triggered 1–2 times per 100 days. Using the standard
 error of the difference fixed both.
+
+The end-to-end demo found the second one. Training started on the day of the
+trigger, so the candidate was trained on days that were all before the change.
+It scored the same as the Champion, and the gate at the time let "not worse"
+through. Decision 5 and the gate's minimum gain
+([ADR 003](003-registry-and-promotion-gate.md)) came from that run.
 
 ## Consequences
 
@@ -82,5 +93,10 @@ error of the difference fixed both.
 - A covariate shift with an unchanged purchase rule does not trigger, which is
   the point: inputs moving is not a reason to retrain on its own.
 - The rule needs about 5 weeks of history per market before it can fire.
+- **It detects a change, not a level.** If retraining does not bring recall
+  back, the baseline slowly absorbs the lower level and the rule goes quiet.
+  Scheduled training is the backstop. A market that stays below the level
+  its Champion had at promotion needs a person to look, and that check
+  belongs in the monitoring report, not in this trigger.
 - These are synthetic numbers. On real data, check `k` again per market, since
   real daily recall is autocorrelated and has heavier tails than this generator.
