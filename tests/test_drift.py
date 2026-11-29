@@ -3,18 +3,18 @@ import pandas as pd
 import pytest
 
 from hp import drift
-from tests import v1_reference as v1
+from tests import failure_modes as naive
 
 rng = np.random.default_rng(0)
 
 
-# --- Regression tests: each fails on v1 logic and passes on v2 ---------------
+# --- Regression tests: each pitfall fails the naive logic, passes hp.drift ---
 
 
 def test_pure_shift_is_caught_by_shared_bins():
     reference = rng.normal(0, 1, 5000)
     shifted = reference + 1.0
-    assert v1.psi_independent_bins(reference, shifted) < 0.01  # v1 sees nothing
+    assert naive.psi_independent_bins(reference, shifted) < 0.01  # sees nothing
     assert drift.psi(reference, shifted) > 0.25
 
 
@@ -23,25 +23,25 @@ def test_js_is_compared_as_distance():
     current = ["a"] * 40 + ["b"] * 60
     distance = drift.js_distance(reference, current)
     threshold = 0.1  # calibrated on the distance scale
-    assert v1.js_squared(distance) < threshold  # v1 calls this "no drift"
+    assert naive.js_squared(distance) < threshold  # calls this "no drift"
     assert distance > threshold
 
 
 def test_baseline_excludes_the_window_being_judged():
     series = pd.Series([0.30] * 40 + [0.10] * 7)
-    v1_baseline = v1.baseline_including_today(series).iloc[-1]
-    v2 = drift.trailing_baseline(series, window=7, baseline=28).iloc[-1]
-    assert v1_baseline == pytest.approx(0.10)  # the drop hides inside its own baseline
-    assert v2["baseline_mean"] == pytest.approx(0.30)
-    assert v2["recent"] == pytest.approx(0.10)
+    naive_baseline = naive.baseline_including_today(series).iloc[-1]
+    trailing = drift.trailing_baseline(series, window=7, baseline=28).iloc[-1]
+    assert naive_baseline == pytest.approx(0.10)  # the drop hides inside its own baseline
+    assert trailing["baseline_mean"] == pytest.approx(0.30)
+    assert trailing["recent"] == pytest.approx(0.10)
 
 
 def test_one_severe_feature_outranks_many_mild_ones():
     importance = {"key": 0.3, **{f"minor{i}": 0.1 for i in range(7)}}
     concentrated = {"key": 0.7, **{f"minor{i}": 0.0 for i in range(7)}}
     diffuse = {"key": 0.0, **{f"minor{i}": 0.3 for i in range(7)}}
-    assert v1.weighted_sum(concentrated, importance) == pytest.approx(
-        v1.weighted_sum(diffuse, importance)
+    assert naive.weighted_sum(concentrated, importance) == pytest.approx(
+        naive.weighted_sum(diffuse, importance)
     )
     assert drift.aggregate(concentrated, importance) > 1.5 * drift.aggregate(diffuse, importance)
 
@@ -60,7 +60,7 @@ def test_one_broken_source_counts_once():
     )
     signals = drift.concept_signals(daily)
     fired = {row.signal: abs(row.z) > 2 for row in signals.itertuples()}
-    assert v1.concept_flag_count(fired)  # v1 retrains on broken labels
+    assert naive.concept_flag_count(fired)  # would retrain on broken labels
     assert drift.independent_sources_moved(signals) == ["purchase_events"]
 
 

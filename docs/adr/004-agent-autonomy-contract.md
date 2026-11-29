@@ -7,8 +7,8 @@
 There is pressure to "add an agent" to every system. In a propensity model the
 risky decisions are few and specific: whether to retrain, whether to promote,
 and what the model may read. An agent that can take those decisions unchecked
-has the same flaw v1 had (drift → retrain → overwrite production), plus being
-non-deterministic.
+has the flaw of the naive loop (drift → retrain → overwrite production), plus
+being non-deterministic.
 
 The loop also contains judgement work that rules do badly: reading a drift
 report and saying *why* recall fell, or writing a promotion report a

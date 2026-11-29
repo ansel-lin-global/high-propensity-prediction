@@ -1,7 +1,7 @@
 """HP Agent over MCP: three read-only tools for LLM-driven callers.
 
 Run over stdio: ``uv run python -m hp.agent``. Point ``HP_DEMO_OUT`` at a demo
-output directory (default ``out/demo``). See docs/adr/005-mcp-alongside-a2a.md.
+output directory (default ``out/demo``). See docs/adr/005-read-only-mcp-tools.md.
 """
 
 from __future__ import annotations

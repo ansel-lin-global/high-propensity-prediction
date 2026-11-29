@@ -2,7 +2,7 @@
 
 Each component runs in an image built from this repo (see Dockerfile), so the
 logic lives in ``src/hp`` and is unit-tested there; nothing here is logic.
-In production the input datasets are BigQuery extracts; here they are files.
+In a deployment the input datasets are warehouse extracts; here they are files.
 """
 
 import os

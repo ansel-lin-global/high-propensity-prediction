@@ -1,8 +1,8 @@
 """Compare a Challenger with the current Champion before anyone may promote it.
 
-v1 had no gate: each training run picked the best of three algorithms by recall
-and overwrote production, never comparing with the model already there. See
-docs/adr/003-registry-and-promotion-gate.md.
+Without a gate, a training run that picks the best of three algorithms by recall
+would overwrite production without ever comparing with the model already there.
+See docs/adr/003-registry-and-promotion-gate.md.
 
 Both models must be scored on the same evaluation data. Comparing metrics
 logged at training time would compare different periods.

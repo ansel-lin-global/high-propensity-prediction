@@ -4,14 +4,14 @@
 
 ## Context
 
-In v1, every training run trained three algorithms, picked the one with the
-best recall, and copied it over production. Nothing compared it with the model
-already in production. This was the biggest risk in the loop, more than any
-drift logic: a bad training window or a data bug went straight to the campaign
-audience.
+The simplest training loop trains a few algorithms, picks the one with the
+best recall, and copies it over production. Nothing compares it with the model
+already in production. That is the biggest risk in the whole loop, more than
+any drift logic: a bad training window or a data bug goes straight to the
+campaign audience.
 
-v1 also could not answer "which model produced this audience list?" There was
-no version and no pointer, only the newest file in a bucket.
+Such a loop also cannot answer "which model produced this audience list?"
+There is no version and no pointer, only the newest file in a bucket.
 
 ## Decision
 
@@ -27,7 +27,9 @@ no version and no pointer, only the newest file in a bucket.
    time are not compared: they come from different periods.
    - Primary metric: recall@k must **improve by at least 0.01**. A candidate
      that is only as good as production is not worth a reviewer's time or
-     the risk of a change.
+     the risk of a change. A "not worse" rule (tolerance 0) passes exactly that
+     candidate: in the end-to-end demo, a model trained on pre-change data
+     matched the Champion and would have been promoted.
    - Secondary: precision@k may fall by up to 0.002 and PR-AUC by up to
      0.005. Small trade-offs are allowed, so noise alone does not block every
      candidate.
@@ -64,16 +66,8 @@ no version and no pointer, only the newest file in a bucket.
   noise.
 - A person is the bottleneck. That is intended: promotion is rare and changes
   what customers receive. The gate report is written to be read in a minute.
-
-## Found while testing
-
-The first version of the gate passed a candidate when the primary metric was
-"not worse" (tolerance 0). In the end-to-end demo, a retrain trained on
-pre-change data scored exactly the same as the Champion, passed, and was
-promoted: a change with no benefit. The primary metric now needs a minimum
-gain.
-
-MLflow 3 returns model versions as integers, while references here use
-strings. In `rollback`, the check that skips the current Champion compared the
-two and never matched, so "rollback" chose the current version and changed
-nothing. `test_rollback_restores_the_previous_champion` caught it.
+- MLflow 3 returns model versions as integers, while references here are
+  strings. Versions go through `str()` wherever a reference is built or
+  compared; without it, `rollback`
+  would never skip the current Champion and would "roll back" to itself
+  (`test_rollback_restores_the_previous_champion`).

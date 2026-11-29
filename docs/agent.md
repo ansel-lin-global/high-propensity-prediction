@@ -32,5 +32,5 @@ Then ask, for example:
 | `explain-retrain-decision` | `day` (optional) | decision, reason, the numbers behind it, nearby feature drift, follow-up gate report |
 
 Why these are MCP tools and when A2A fits better:
-[ADR 005](adr/005-mcp-alongside-a2a.md). What the agent may and may not do:
+[ADR 005](adr/005-read-only-mcp-tools.md). What the agent may and may not do:
 [ADR 004](adr/004-agent-autonomy-contract.md).
