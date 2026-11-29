@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from hp.metrics import daily_online_metrics, recall_at_k
-from hp.retrain_trigger import TriggerConfig, TriggerState, decide, simulate
+from hp.retrain_trigger import TriggerState, decide, simulate
 from hp.synthetic import Scenario, generate, true_signal
 
 START = date(2026, 1, 1)
