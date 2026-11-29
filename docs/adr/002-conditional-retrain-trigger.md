@@ -4,15 +4,16 @@
 
 ## Context
 
-[ADR 001](001-drift-scoring-redesign.md) took the retrain decision away from
+[ADR 001](001-drift-as-evidence.md) took the retrain decision away from
 drift scores. That leaves two options, and both are poor:
 
-- **People decide.** Drift reports arrive daily, but nobody reads them daily.
-  In practice models were refreshed only by the quarterly scheduled training,
-  even when performance had clearly dropped.
-- **Retrain on drift, as v1 did.** Looking back over past retrains in
-  production, the feature-drift score before a retrain said almost nothing about
-  how much recall improved after it. High drift did not mean retraining helped.
+- **People decide.** Drift reports arrive daily, but people rarely read them
+  daily, so models end up changing only at scheduled training, even after
+  performance has clearly dropped.
+- **Retrain on drift.** Feature drift measures inputs moving, not the model
+  getting worse. A covariate shift with an unchanged purchase rule moves every
+  drift metric and gives a retrain nothing to learn; high drift does not mean
+  retraining helps.
 
 The asymmetry that resolves this: **training is cheap, promotion is risky.** A
 bad candidate that never reaches production costs one training run. So
@@ -68,20 +69,23 @@ training run that the gate then rejects. Weak shifts are still caught, typically
 within about a week. From 2.5 up, a third or more of weak shifts are missed. At small `k`, part of
 the "caught" count is false triggers that happen to land after day 90.
 
-### Mistakes the tests caught
+### Why the standard error of the difference
 
-The first version took σ as the spread of overlapping 7-day means over the
+The tempting estimate of σ is the spread of overlapping 7-day means over the
 market's history. Those windows share most of their days, so over a short
-history the spread came out about 35% too small. It also ignored the noise in
-the baseline mean itself. "k = 1" was really about 0.6 standard errors, and
-markets with no drift triggered 1–2 times per 100 days. Using the standard
-error of the difference fixed both.
+history the spread comes out about 35% too small, and it ignores the noise in
+the baseline mean itself. With that σ, "k = 1" is really about 0.6 standard
+errors, and markets with no drift trigger 1–2 times per 100 days. The standard
+error of the difference between the two means accounts for both.
 
-The end-to-end demo found the second one. Training started on the day of the
-trigger, so the candidate was trained on days that were all before the change.
-It scored the same as the Champion, and the gate at the time let "not worse"
-through. Decision 5 and the gate's minimum gain
-([ADR 003](003-registry-and-promotion-gate.md)) came from that run.
+### Why training waits
+
+Training on the day of the trigger means training on days that are all before
+the change. The end-to-end demo shows what happens then: the candidate scores
+the same as the Champion. Decision 5 delays training until the window covers
+the change, and the gate's minimum gain
+([ADR 003](003-registry-and-promotion-gate.md)) refuses a candidate that only
+matches production.
 
 ## Consequences
 

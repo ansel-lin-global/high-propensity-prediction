@@ -4,29 +4,27 @@
 
 ## Context
 
-In v1, drift decided retraining on its own. Data drift was a single score, the
-sum of per-feature severities weighted by feature importance, and retraining
-started when it crossed a threshold. Concept drift was a count of five flags;
-three or more meant retrain.
+Drift monitoring is easy to get subtly wrong, and wrong drift numbers are
+dangerous when they can start a retrain. A common setup turns drift into a
+switch: a single data-drift score (per-feature severities weighted by feature
+importance) and a count of concept-drift flags, each with a threshold that
+starts retraining. It has five pitfalls:
 
-A review of the production implementation found five defects:
-
-1. **PSI compared different intervals.** Reference and current data were
-   binned independently, each over its own range. A feature whose whole
-   distribution moved scored close to zero.
-2. **Jensen-Shannon on the wrong scale.** The JS distance was squared into a
-   divergence, but thresholds had been chosen for the distance. Categorical
-   drift was systematically under-reported.
-3. **The baseline saw the future.** Concept drift compared today with a 7-day
-   rolling mean that included today, so a sudden drop partly hid inside its
-   own reference.
-4. **Correlated flags were counted as independent.** Three of the five concept
-   flags (recall@k, precision@k, conversion rate) came from the same
-   purchase-event query. One broken tracking tag could light all three, cross
-   the `>= 3` rule, and retrain the model on labels that were wrong.
-5. **The single score hid what happened.** One number could mean "a key feature
-   collapsed" or "many minor features wobbled". The severity mapping
-   (`none=0, mild=1, strong=3`) and the 0.3 / 1.0 cut-offs had no derivation.
+1. **PSI on different intervals.** If reference and current data are binned
+   independently, each over its own range, a feature whose whole distribution
+   moved scores close to zero.
+2. **Jensen-Shannon on the wrong scale.** Squaring the JS distance into a
+   divergence while keeping thresholds chosen for the distance under-reports
+   categorical drift systematically.
+3. **A baseline that sees the future.** Comparing today with a rolling mean that
+   includes today lets a sudden drop hide inside its own reference.
+4. **Correlated flags counted as independent.** Recall@k, precision@k and
+   conversion rate all come from the same purchase events. One broken tracking
+   tag lights all three, crosses a "three flags" rule, and retrains the model on
+   labels that are wrong.
+5. **A single score hides what happened.** One number can mean "a key feature
+   collapsed" or "many minor features wobbled", and severity mappings and
+   cut-offs on such a score rarely have a derivation.
 
 The per-feature thresholds themselves (PSI 0.1 / 0.25) come from credit-scoring
 practice. Their meaning depends on sample size: PSI from pure noise shrinks as
@@ -58,8 +56,8 @@ than a statistical test would be (Yurdakul & Naranjo, 2020).
 7. **Drift does not start retraining.** What can start it is decided separately
    in [ADR 002](002-conditional-retrain-trigger.md).
 
-Each defect has a regression test in `tests/test_drift.py` that fails on the v1
-logic (kept in `tests/v1_reference.py`) and passes on v2.
+Each pitfall has a regression test in `tests/test_drift.py` that fails on the
+naive logic (kept in `tests/failure_modes.py`) and passes on `hp.drift`.
 
 ## Consequences
 

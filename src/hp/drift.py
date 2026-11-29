@@ -1,6 +1,6 @@
 """Drift signals as diagnostic evidence, not as a retrain switch.
 
-Design (see docs/adr/001-drift-scoring-redesign.md):
+Design (see docs/adr/001-drift-as-evidence.md):
 - Numeric features: PSI on bins taken from the reference sample, so both samples
   are counted on the same intervals.
 - Categorical features: Jensen-Shannon *distance* (base 2, in [0, 1]).
