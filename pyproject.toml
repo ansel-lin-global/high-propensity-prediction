@@ -8,8 +8,10 @@ license = { text = "MIT" }
 authors = [{ name = "Ansel" }]
 
 dependencies = [
+    "mlflow>=2.17",
     "numpy>=1.26",
     "pandas>=2.2",
+    "scikit-learn>=1.5",
 ]
 
 [dependency-groups]
